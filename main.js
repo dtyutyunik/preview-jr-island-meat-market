@@ -1,56 +1,70 @@
-(() => {
-  const root = document.documentElement;
-  const hero = document.getElementById('hero');
-  const sign = document.querySelector('.sign');
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+const find = selector => document.querySelector(selector);
+const clock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York', weekday: 'short', hourCycle: 'h23',
+  hour: '2-digit', minute: '2-digit'
+});
+function updateHours(date = new Date()) {
+  const parts = Object.fromEntries(clock.formatToParts(date).map(p => [p.type,p.value]));
+  const day = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].indexOf(parts.weekday);
+  const minutes = Number(parts.hour)*60 + Number(parts.minute);
+  const open = minutes >= 480 && minutes < (day === 6 ? 1140 : 1185);
+  const state = open ? 'Open now' : 'Closed';
+  const time = open ? 'until ' + (day === 6 ? '7 PM' : '7:45 PM') : 'opens 8 AM';
+  find('#state').textContent = state;
+  find('#time').textContent = time;
+  find('#status').textContent = state + (open ? ' ' : ', ') + time;
+  const pill = find('[data-hero-status]');
+  pill.textContent = state + (open ? ' ' : ', ') + time;
+  pill.classList.toggle('is-open', open); pill.classList.toggle('is-closed', !open);
+  find('[data-mini-status]').textContent = state + (open ? ' ' : ', ') + time;
+  document.querySelectorAll('table tr').forEach((row,i) => row.classList.toggle('today',i === day));
+}
+updateHours();
+setInterval(updateHours, 10000);
+document.addEventListener('visibilitychange', () => updateHours());
 
-  // keep the sticky stage under the sign
-  const setSignH = () => root.style.setProperty('--sign-h', sign.offsetHeight + 'px');
-  setSignH(); addEventListener('resize', setSignH);
+const mobile = matchMedia('(max-width:740px)');
+const actions = find('.actions');
+function positionActions() {
+  (mobile.matches ? document.body : find('.info')).append(actions);
+}
+positionActions();
+mobile.addEventListener('change',positionActions);
 
-  // hours and open status in New York time
-  const HOURS = {0:[8*60,19*60],1:[480,1185],2:[480,1185],3:[480,1185],4:[480,1185],5:[480,1185],6:[480,1185]};
-  const fmt = m => { const h = Math.floor(m/60), mm = m%60, ap = h >= 12 ? 'PM' : 'AM', h12 = ((h+11)%12)+1; return h12 + (mm ? ':' + String(mm).padStart(2,'0') : '') + ' ' + ap; };
-  function nyNow(){
-    const p = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',weekday:'short',hour:'numeric',minute:'numeric',hour12:false}).formatToParts(new Date());
-    const g = t => p.find(x => x.type === t).value;
-    const day = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(g('weekday'));
-    return {day, min: (parseInt(g('hour'),10)%24)*60 + parseInt(g('minute'),10)};
-  }
-  function status(){
-    const {day, min} = nyNow();
-    const [o,c] = HOURS[day];
-    document.querySelectorAll('.hours tr').forEach(tr => tr.classList.toggle('is-today', +tr.dataset.day === day));
-    let open = min >= o && min < c, text, gateText;
-    if (open){ text = 'Open now, until ' + fmt(c); gateText = 'Open till ' + fmt(c); }
-    else if (min < o){ text = 'Closed now, opens ' + fmt(o) + ' today'; gateText = 'Opens ' + fmt(o); }
-    else { const n = HOURS[(day+1)%7][0]; text = 'Closed now, opens ' + fmt(n) + ' tomorrow'; gateText = 'Opens ' + fmt(n); }
-    const b = document.querySelector('[data-status-badge]');
-    b.textContent = text; b.classList.toggle('is-open', open); b.classList.toggle('is-closed', !open);
-    const gt = document.querySelector('[data-status-gate]');
-    gt.textContent = gateText; gt.classList.toggle('is-open', open);
-  }
-  status(); setInterval(status, 60000);
+const gate = find('.gate');
+const track = find('.track');
+const front = find('.front');
+const lift = find('#lift');
+const motion = matchMedia('(prefers-reduced-motion:reduce)');
+const texture = find('canvas');
+texture.width = Math.min(innerWidth,1600);
+texture.height = 720;
+const ctx = texture.getContext('2d');
+const grain = ctx.createImageData(texture.width,texture.height);
+for(let i=0;i<grain.data.length;i+=4){
+  grain.data[i]=grain.data[i+1]=grain.data[i+2]=Math.random()*255;
+  grain.data[i+3]=180;
+}
+ctx.putImageData(grain,0,0);
+let travel, distance;
+function render() {
+  const progress = Math.min(1,Math.max(0,scrollY / distance));
+  gate.style.transform = 'translateY(' + (-progress*travel) + 'px)';
+  gate.inert = progress >= .99;
+}
+function measure(){
+  document.body.classList.toggle('enabled',!motion.matches);
+  distance = Math.max(1,track.offsetHeight-front.offsetHeight);
+  travel = gate.offsetHeight+36;
+  render();
+}
+measure();
+motion.addEventListener('change',measure);
+addEventListener('resize',measure);
+addEventListener('scroll',render,{passive:true});
+lift.addEventListener('click',()=>scrollTo({top:distance,behavior:'smooth'}));
 
-  // the gate: scroll progress through the tall hero rolls it up
-  let ticking = false;
-  function update(){
-    ticking = false;
-    if (reduce.matches){ hero.style.setProperty('--p', 1); return; }
-    const r = hero.getBoundingClientRect();
-    const run = hero.offsetHeight - innerHeight;
-    const p = Math.min(1, Math.max(0, -r.top / (run * 0.7)));
-    hero.style.setProperty('--p', p.toFixed(4));
-    hero.classList.toggle('is-up', p > 0.98);
-  }
-  addEventListener('scroll', () => { if (!ticking){ ticking = true; requestAnimationFrame(update); } }, {passive:true});
-  addEventListener('resize', update);
-  reduce.addEventListener?.('change', update);
-  update();
-
-  // button rolls the gate up for people who do not scroll
-  document.getElementById('openUp').addEventListener('click', () => {
-    const target = hero.offsetTop + (hero.offsetHeight - innerHeight) * 0.72;
-    scrollTo({top: target, behavior: reduce.matches ? 'auto' : 'smooth'});
-  });
-})();
+const mini = find('.minibar');
+function toggleMini(){ mini.classList.toggle('show', front.getBoundingClientRect().bottom < 0); }
+addEventListener('scroll',toggleMini,{passive:true});
+toggleMini();
