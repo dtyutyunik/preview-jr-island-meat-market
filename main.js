@@ -32,7 +32,6 @@ positionActions();
 mobile.addEventListener('change',positionActions);
 
 const gate = find('.gate');
-const track = find('.track');
 const front = find('.front');
 const lift = find('#lift');
 const motion = matchMedia('(prefers-reduced-motion:reduce)');
@@ -46,15 +45,15 @@ for(let i=0;i<grain.data.length;i+=4){
   grain.data[i+3]=180;
 }
 ctx.putImageData(grain,0,0);
-let travel, distance;
+let travel, auto = 0, started = false;
 function render() {
-  const progress = Math.min(1,Math.max(0,scrollY / distance));
+  // The gate opens by itself; scrolling only makes it open sooner.
+  const progress = Math.max(auto,Math.min(1,Math.max(0,scrollY / (innerHeight*.5))));
   gate.style.transform = 'translateY(' + (-progress*travel) + 'px)';
   gate.inert = progress >= .99;
 }
 function measure(){
   document.body.classList.toggle('enabled',!motion.matches);
-  distance = Math.max(1,track.offsetHeight-front.offsetHeight);
   travel = gate.offsetHeight+36;
   render();
 }
@@ -62,7 +61,18 @@ measure();
 motion.addEventListener('change',measure);
 addEventListener('resize',measure);
 addEventListener('scroll',render,{passive:true});
-lift.addEventListener('click',()=>scrollTo({top:distance,behavior:'smooth'}));
+function openGate(){
+  if(started) return; started = true;
+  const from = performance.now();
+  (function step(now){
+    const t = Math.min(1,Math.max(0,(now-from)/1300));
+    auto = t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
+    render();
+    if(t<1) requestAnimationFrame(step);
+  })(from);
+}
+lift.addEventListener('click',openGate);
+setTimeout(openGate,1100);
 
 const mini = find('.minibar');
 function toggleMini(){ mini.classList.toggle('show', front.getBoundingClientRect().bottom < 0); }
