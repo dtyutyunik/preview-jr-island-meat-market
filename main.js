@@ -19,6 +19,9 @@ function updateHours(date = new Date()) {
   find('[data-mini-status]').textContent = state + (open ? ' ' : ', ') + time;
   document.querySelectorAll('table tr').forEach((row,i) => row.classList.toggle('today',i === day));
 }
+// The holiday note only shows from December 18 to 25, New York time.
+const [month, date] = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'numeric',day:'numeric'}).format().split('/').map(Number);
+find('p.note').hidden = !(month === 12 && date >= 18 && date <= 25);
 updateHours();
 setInterval(updateHours, 10000);
 document.addEventListener('visibilitychange', () => updateHours());
@@ -33,7 +36,6 @@ mobile.addEventListener('change',positionActions);
 
 const gate = find('.gate');
 const front = find('.front');
-const lift = find('#lift');
 const motion = matchMedia('(prefers-reduced-motion:reduce)');
 const texture = find('canvas');
 texture.width = Math.min(innerWidth,1600);
@@ -65,14 +67,13 @@ function openGate(){
   if(started) return; started = true;
   const from = performance.now();
   (function step(now){
-    const t = Math.min(1,Math.max(0,(now-from)/1300));
+    const t = Math.min(1,Math.max(0,(now-from)/800));
     auto = t<.5 ? 2*t*t : 1-Math.pow(-2*t+2,2)/2;
     render();
     if(t<1) requestAnimationFrame(step);
   })(from);
 }
-lift.addEventListener('click',openGate);
-setTimeout(openGate,1100);
+setTimeout(openGate,400);
 
 const mini = find('.minibar');
 function toggleMini(){ mini.classList.toggle('show', front.getBoundingClientRect().bottom < 0); }
