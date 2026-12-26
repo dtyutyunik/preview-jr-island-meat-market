@@ -191,3 +191,9 @@ h2{letter-spacing:-.03em}
  .window:before{background:linear-gradient(0deg,#100905 10%,#100905b0 45%,transparent 72%),#0002}
 }
 @media(max-width:360px){.trade{font-size:10px;letter-spacing:.1em;white-space:nowrap}}
+@media(max-width:740px){
+ .inside h2{font-size:8.6vw}
+ .info{left:6%;width:88%;justify-content:flex-start}
+ .info .rating{justify-content:flex-start}
+}
+footer a{white-space:nowrap}
